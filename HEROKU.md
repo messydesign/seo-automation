@@ -37,11 +37,27 @@ git push heroku main
 
 ## 1. Heroku app
 
+**Quick path (creates app + `heroku` git remote):**
+
 ```bash
 heroku login
 cd seo-report-automation
-heroku create your-seo-report-app
+chmod +x scripts/heroku_bootstrap.sh
+./scripts/heroku_bootstrap.sh your-unique-app-name
+```
+
+Then set config vars (§2) and deploy:
+
+```bash
 git push heroku main   # or master; use your deploy branch
+```
+
+**Manual path:**
+
+```bash
+heroku create your-seo-report-app
+heroku git:remote -a your-seo-report-app
+git push heroku main
 ```
 
 The **Procfile** runs:
