@@ -1,0 +1,3 @@
+# Exclude from Heroku slug (smaller deploy; docs not needed at runtime)
+dba-docs/
+docs/

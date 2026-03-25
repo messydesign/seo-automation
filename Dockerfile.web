@@ -1,0 +1,18 @@
+# Web app only: password-protected site that runs the report on button click.
+# Build: docker build -f Dockerfile.web -t seo-report-web .
+# Run:   docker run -p 5000:8080 -e REPORT_PASSWORD=xxx -e MOZ_API_TOKEN=xxx seo-report-web
+FROM python:3.11-slim
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY config.yaml pull_moz.py pull_ga4.py write_sheet.py main.py app.py ./
+
+# Hosts (Cloud Run, Railway, Render) set PORT at runtime.
+ENV PORT=8080
+EXPOSE 8080
+
+# Use gunicorn; bind to PORT so the host can set it.
+CMD ["sh", "-c", "exec gunicorn -w 1 -b 0.0.0.0:${PORT:-8080} --timeout 330 app:app"]

@@ -1,0 +1,24 @@
+# Import in Slack: https://api.slack.com/apps → Create New App → From an app manifest
+# Replace YOUR-HEROKU-APP with your Heroku hostname (no https://, no trailing slash path).
+
+display_information:
+  name: SEO Monthly Report
+  description: Runs DBA SEO report (Google Sheet + optional Slides) on demand.
+  background_color: "#1a1a2e"
+
+features:
+  bot_user:
+    display_name: SEO Report
+    always_online: false
+  slash_commands:
+    - command: /seo-report
+      url: https://YOUR-HEROKU-APP.herokuapp.com/slack/command
+      description: Run the monthly SEO report now
+      should_escape: false
+      usage_hint: (optional notes for your team)
+
+settings:
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  interactivity:
+    is_enabled: false

@@ -1,0 +1,10 @@
+.DS_Store
+.env
+*.json
+!config.yaml
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.log
+*.csv

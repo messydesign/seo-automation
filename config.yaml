@@ -1,0 +1,120 @@
+# SEO Report Automation - Config
+# Edit sheet names and ranges to match your Google Sheet layout.
+# Destination (report writes here): https://docs.google.com/spreadsheets/d/1alr43mpR500tycBn2FvBXxHC0eINFbaJzLHEyPGDtI0/
+# Source (one-off copy from old sheet): https://docs.google.com/spreadsheets/d/1V8QXFC7PaDee0Hc5GRWCjAWVDPkz4YwqULq6_-nl2EI/
+
+spreadsheet_id: "1alr43mpR500tycBn2FvBXxHC0eINFbaJzLHEyPGDtI0"
+# Set for one-off migration: copy all tabs/data from old sheet to spreadsheet_id. Then remove or comment out.
+source_spreadsheet_id: "1V8QXFC7PaDee0Hc5GRWCjAWVDPkz4YwqULq6_-nl2EI"
+# When copying, also copy these source tabs into these destination tab names (so report "Test" tabs get migrated data).
+copy_sheet_aliases:
+  "Avg Sessions": "Avg Sessions Test"
+  "Engagement/Bounce rates": "Engagement/Bounce rates Test"
+  "Pages on .ORG": "Pages on .ORG Test"
+  "Pageviews x month": "Pageviews x month Test"
+  "Users x month": "Users x month Test"
+
+# Sites to pull Moz metrics for (root domains)
+sites:
+  - dallasbuilders.com
+  - dallasbuilders.org
+  - greenbuilttexas.com
+  - registry.greenbuilttexas.com
+  - mcsamawards.com
+  - paradeofhomesdallas.com
+
+# GA4: You have 6 properties (one per site). Add the service account email as Viewer to each
+# property in GA4 Admin > Property access management. Then get each Property ID from
+# Admin > Property Settings (numeric) and fill in below.
+ga4:
+  property_ids:
+    dallasbuilders.com: "360482139"
+    dallasbuilders.org: "360519020"
+    greenbuilttexas.com: "360613137"
+    registry.greenbuilttexas.com: "360647203"
+    mcsamawards.com: "360621716"
+    paradeofhomesdallas.com: "360538641"
+  # Option B: single property for all sites (set below and leave property_ids values empty)
+  # single_property_id: "123456789"
+
+# Sheet layout: tab name and range for each data type.
+# Ranges are written starting at the start cell; headers in first row, data below.
+sheet:
+  moz:
+    tab: "Moz Metrics"       # Change to your tab name
+    range: "A1:F"            # e.g. A=Site, B=DA, C=Linking Root Domains, D=Total Links, E=Spam Score, F=Report Date
+  ga4:
+    tab: "GA Metrics"       # Change to your tab name
+    range: "A1:G"            # e.g. A=Site, B=Sessions, C=Users, D=Bounce Rate, E=Avg Session Duration, F=Conversions, G=Report Date
+  # Users per day: A1 = "Day" (X-axis), B1:G1 = site names, H1 = "Total x 2 Main sites ONLY". Data from row 2.
+  # Chart range A1:C44 = Day + first 2 sites; use A1:H44 to include all 6 sites + Total.
+  # Chart title (set in Chart editor): "User Traffic X Day - {Month, Year}" (e.g. February 2026).
+  daily_users:
+    tab: "Users x day"
+  # Users x month: same layout as "Users x month" but for testing (Month x year, 2025 average, Jan-Dec, % change, AVERAGE).
+  monthly_users:
+    tab: "Users x month Test"
+  # Pageviews x month: PAGEVIEWS / year, Month, prior-year avg, Jan-Dec, % change, average. Two main sites. Test tab first.
+  pageviews_monthly:
+    tab: "Pageviews x month Test"
+  # Avg Sessions: Average Engagement Time by month (0:MM:SS). Year row, Jan-Dec, average. Two main sites. Test tab first.
+  avg_sessions:
+    tab: "Avg Sessions"
+  # Engagement/Bounce rates: bounce rate % by month. Title, year, Month header, Jan-Dec. Two main sites. Test tab first.
+  engagement_bounce:
+    tab: "Engagement/Bounce rates"
+  # Page load speeds: PageSpeed Insights (Lighthouse) for DallasBuilders.com and DallasBuilders.org. Optional: PAGESPEED_API_KEY in .env.
+  page_load_speeds:
+    tab: "Page load speeds"
+    strategy: "desktop"
+  # ORG Search Visibility: GSC impressions by month, 2021–current year. Visibility score % (normalized per year). One site (dallasbuilders.org).
+  org_search_visibility:
+    tab: "ORG Search Visibility"
+    site_url: "https://dallasbuilders.org/"
+  # COM Search Visibility: GSC search visibility for dallasbuilders.com (same layout as ORG).
+  com_search_visibility:
+    tab: "COM search vis"
+    site_url: "https://dallasbuilders.com/"
+  # GEO: geographic breakdown for two main sites (.COM and .ORG). Total, US/Texas/Dallas counts and %, country table.
+  geo:
+    tab: "GEO"
+  # Accessibility: Lighthouse accessibility score (0-100) for all sites. Optional: PAGESPEED_API_KEY in .env.
+  accessibility:
+    tab: "Accessibility"
+    strategy: "mobile"
+  # Page authority: Moz Page Authority for dallasbuilders.com and dallasbuilders.org (from same Moz API as Moz Metrics).
+  page_authority:
+    tab: "Page authority"
+  # Users by channel: GA4 channel breakdown (Direct, Organic Search, Referral, Social, Other) for .com and .org.
+  users_by_channel:
+    tab: "Users x channel"
+  # Comparison traffic: monthly users for McSam, Parade of Homes, Green Built Texas, GBT Registry. Table + line graph.
+  comparison_traffic:
+    tab: "Comparison traffic"
+  # Pages on .ORG: page categories. THIS MONTH / LAST MONTH layout. path_contains matched against GA4 pagePath.
+  pages_org:
+    tab: "Pages on .ORG"
+    pages:
+      - name: "Publications"
+        path_contains: "publications"
+      - name: "Marketing Materials"
+        path_contains: "marketing"
+      - name: "Join Now"
+        path_contains: "join"
+      - name: "New Membership Application"
+        path_contains: "new-membership"
+      - name: "Existing Membership Application"
+        path_contains: "existing-membership"
+
+# Google Slides: optional client deck with placeholders like {{REPORT_PERIOD}}, {{GA4_USERS_COM}}.
+# Enable Google Slides API; share deck with service account (Editor). See docs/SLIDES.md.
+# slides:
+#   enabled: true
+#   presentation_id: ""
+#   extra_placeholders:
+#     "{{CLIENT_NAME}}": "Dallas Builders Association"
+
+# Report date range: "last_month" = previous full calendar month only.
+# Example: if today is March 8, 2026, metrics are pulled for Feb 1–28, 2026.
+# You can override with explicit dates if needed.
+date_range: "last_month"
