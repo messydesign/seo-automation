@@ -17,6 +17,61 @@ from googleapiclient.discovery import build
 SLIDES_SCOPE = "https://www.googleapis.com/auth/presentations"
 
 
+def extract_presentation_plain_text(
+    presentation_id: str,
+    credentials_path: str | None = None,
+    max_chars: int = 8000,
+) -> str:
+    """
+    Read all text from a Slides presentation (for style/tone reference in AI narrative).
+    Service account needs at least Viewer on that deck.
+    """
+    if not (presentation_id or "").strip():
+        return ""
+    try:
+        service = _get_slides_service(credentials_path)
+        pres = service.presentations().get(presentationId=presentation_id.strip()).execute()
+    except Exception:
+        return ""
+
+    def shape_text(text_obj: dict) -> str:
+        if not text_obj:
+            return ""
+        chunks: list[str] = []
+        for el in text_obj.get("textElements") or []:
+            tr = el.get("textRun")
+            if tr and tr.get("content"):
+                chunks.append(str(tr["content"]))
+        return "".join(chunks)
+
+    parts: list[str] = []
+    for slide in pres.get("slides") or []:
+        for page_el in slide.get("pageElements") or []:
+            shape = page_el.get("shape")
+            if not shape:
+                continue
+            raw = shape_text(shape.get("text") or {})
+            raw = raw.strip()
+            if raw:
+                parts.append(raw)
+            tbl = page_el.get("table")
+            if tbl:
+                try:
+                    for row in (tbl.get("tableRows") or []):
+                        for cell in (row.get("tableCells") or []):
+                            t = shape_text((cell.get("text") or {}))
+                            t = t.strip()
+                            if t:
+                                parts.append(t)
+                except (TypeError, KeyError):
+                    pass
+
+    blob = "\n\n".join(parts)
+    if len(blob) > max_chars:
+        blob = blob[:max_chars].rsplit(" ", 1)[0] + "…"
+    return blob
+
+
 def _get_slides_service(credentials_path: str | None):
     path = credentials_path or os.environ.get("GOOGLE_APPLICATION_CREDENTIALS")
     if path and os.path.isfile(path):
@@ -170,7 +225,9 @@ def populate_slides_from_config(
         extra = {}
     from slides_narrative import build_narrative_placeholders
 
-    narrative = build_narrative_placeholders(config, report_date, moz_data, ga4_data)
+    narrative = build_narrative_placeholders(
+        config, report_date, moz_data, ga4_data, credentials_path=credentials_path
+    )
     merged_extra = {**narrative, **extra}
     mapping = build_slide_placeholders(report_date, moz_data, ga4_data, extra=merged_extra)
     replace_slide_placeholders(pres_id, mapping, credentials_path=credentials_path)

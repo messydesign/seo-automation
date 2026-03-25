@@ -70,6 +70,16 @@ slides:
 
 **Heroku:** `heroku config:set OPENAI_API_KEY=sk-...` and optionally `heroku config:set SLIDES_NARRATIVE_MODE=ai`.
 
+### Reference deck for tone & style (AI only)
+
+Set **`slides.style_reference_presentation_id`** (or env **`SLIDES_STYLE_REFERENCE_PRESENTATION_ID`**) to another Google Slides presentation whose wording you want the model to **sound like** (consultative voice, sentence length, formality).
+
+On each run with **`narrative_mode: ai`** and a valid **`OPENAI_API_KEY`**, the app uses the Slides API to **read the text** from that reference deck (up to ~8k characters by default) and passes it to the model as **style-only context**—not as facts for the current month. **Share that reference deck** with the same service account (**Viewer** is enough).
+
+`narrative_mode: auto` does **not** use the reference deck (numeric heuristics only). To match your template’s tone, use **`ai`**.
+
+Optional: **`SLIDES_STYLE_REFERENCE_MAX_CHARS`** (default `8000`) trims how much reference text is sent to the model.
+
 ## Embedded deck on the web app
 
 If `slides.presentation_id` or **`SLIDES_PRESENTATION_ID`** is set, the password-protected dashboard (**Heroku app `/`**) shows an **iframe** of the same Google Slides deck. For anonymous viewers to see the embed, share the presentation with **Anyone with the link – Viewer** (or viewers must be signed into a Google account that has access).
@@ -83,10 +93,13 @@ If `slides.presentation_id` or **`SLIDES_PRESENTATION_ID`** is set, the password
 | `SLIDES_NARRATIVE_MODE` | `auto`, `ai`, or `manual`. |
 | `OPENAI_API_KEY` | For `ai` narrative mode. |
 | `OPENAI_MODEL` | Optional (e.g. `gpt-4o-mini`). |
+| `SLIDES_STYLE_REFERENCE_PRESENTATION_ID` | Optional: IDs a deck whose **text** guides AI tone (with `narrative_mode=ai`). |
+| `SLIDES_STYLE_REFERENCE_MAX_CHARS` | Optional: cap on reference text (default `8000`). |
 
 ```bash
 heroku config:set SLIDES_PRESENTATION_ID=1YourIdFromTheSlidesURL
 heroku config:set SLIDES_NARRATIVE_MODE=ai OPENAI_API_KEY=sk-...
+heroku config:set SLIDES_STYLE_REFERENCE_PRESENTATION_ID=1YourTemplateDeckId
 ```
 </think>
 

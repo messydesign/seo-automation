@@ -170,6 +170,7 @@ def _ai_narrative(
     ga4_data: list[dict],
     api_key: str,
     model: str,
+    style_reference_excerpt: str | None = None,
 ) -> dict[str, str] | None:
     m_com, m_org, g_com, g_org = _pick_moz_ga_rows(moz_data, ga4_data)
     metrics = _compact_metrics_text(report_date, m_com, m_org, g_com, g_org)
@@ -178,9 +179,23 @@ def _ai_narrative(
         "Be professional, specific to the numbers given, and avoid hype. "
         "Output valid JSON only, no markdown."
     )
+    if style_reference_excerpt and style_reference_excerpt.strip():
+        system += (
+            " Match the tone, voice, formality, and pacing of the REFERENCE DECK EXCERPTS the user provides "
+            "(consultative, warm, clear—mirror how those lines sound). "
+            "Do not copy sentences or branded lines verbatim; adapt style to the new metrics only."
+        )
     user = (
         "Using ONLY the metrics below for the stated period:\n\n"
         f"{metrics}\n\n"
+    )
+    if style_reference_excerpt and style_reference_excerpt.strip():
+        user += (
+            "--- REFERENCE DECK EXCERPTS (voice and style only; do not treat as factual for this month) ---\n"
+            f"{style_reference_excerpt.strip()}\n\n"
+            "--- END REFERENCE ---\n\n"
+        )
+    user += (
         "1) Write \"opening_summary\": one paragraph (3–5 sentences) that summarizes what the data shows "
         "for this month vs. the prior reporting mindset (progress, mix of .com vs .org, authority/traffic signals). "
         '2) Write \"recommendations\": an array of EXACTLY three short, actionable recommendations for next month '
@@ -251,6 +266,7 @@ def build_narrative_placeholders(
     report_date: str,
     moz_data: list[dict],
     ga4_data: list[dict],
+    credentials_path: str | None = None,
 ) -> dict[str, str]:
     slides_cfg = config.get("slides") or {}
     mode = (slides_cfg.get("narrative_mode") or os.environ.get("SLIDES_NARRATIVE_MODE") or "auto").strip().lower()
@@ -267,8 +283,28 @@ def build_narrative_placeholders(
             or (ai_cfg.get("model") if isinstance(ai_cfg, dict) else None)
             or "gpt-4o-mini"
         )
+        style_id = (
+            (os.environ.get("SLIDES_STYLE_REFERENCE_PRESENTATION_ID") or "").strip()
+            or (slides_cfg.get("style_reference_presentation_id") or "").strip()
+        )
+        style_excerpt = ""
+        if style_id:
+            from populate_slides import extract_presentation_plain_text
+
+            style_excerpt = extract_presentation_plain_text(
+                style_id,
+                credentials_path=credentials_path,
+                max_chars=int(os.environ.get("SLIDES_STYLE_REFERENCE_MAX_CHARS", "8000")),
+            )
         if api_key:
-            ai_map = _ai_narrative(report_date, moz_data, ga4_data, api_key=api_key, model=model)
+            ai_map = _ai_narrative(
+                report_date,
+                moz_data,
+                ga4_data,
+                api_key=api_key,
+                model=model,
+                style_reference_excerpt=style_excerpt or None,
+            )
             if ai_map:
                 return ai_map
 

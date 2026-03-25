@@ -62,7 +62,12 @@ def _slides_template_context() -> dict:
 
 
 def render_dashboard(moz_data: list | None = None, **kwargs):
-    ctx = {"moz_data": moz_data or [], **_slides_template_context(), **kwargs}
+    ctx = {
+        "moz_data": moz_data or [],
+        "report_job": snapshot_report_job(),
+        **_slides_template_context(),
+        **kwargs,
+    }
     return render_template_string(DASHBOARD_HTML, **ctx)
 
 
@@ -97,6 +102,45 @@ def logout():
 MOZ_SITES = ["dallasbuilders.com", "dallasbuilders.org"]
 
 REPORT_SUBPROCESS_TIMEOUT = int(os.environ.get("REPORT_TIMEOUT_SEC", "900"))
+
+# Heroku HTTP router times out at 30s; long reports run in a background thread instead of blocking POST /run.
+_report_lock = threading.Lock()
+_report_state: dict = {
+    "running": False,
+    "returncode": None,
+    "output": "",
+    "error": None,
+}
+
+
+def snapshot_report_job() -> dict:
+    with _report_lock:
+        return dict(_report_state)
+
+
+def _web_report_worker() -> None:
+    try:
+        result = run_main_py_subprocess(timeout=REPORT_SUBPROCESS_TIMEOUT)
+        out = (result.stdout or "").strip()
+        err = (result.stderr or "").strip()
+        combined = (out + "\n" + err).strip()
+        with _report_lock:
+            _report_state["running"] = False
+            _report_state["returncode"] = result.returncode
+            _report_state["output"] = combined[:12000]
+            _report_state["error"] = None
+    except subprocess.TimeoutExpired:
+        with _report_lock:
+            _report_state["running"] = False
+            _report_state["returncode"] = -1
+            _report_state["output"] = ""
+            _report_state["error"] = "Report subprocess timed out."
+    except Exception as e:
+        with _report_lock:
+            _report_state["running"] = False
+            _report_state["returncode"] = -1
+            _report_state["output"] = ""
+            _report_state["error"] = str(e)
 
 
 def run_main_py_subprocess(timeout: int | None = None) -> subprocess.CompletedProcess:
@@ -231,49 +275,35 @@ def index():
 @app.route("/run", methods=["POST"])
 @login_required
 def run_report():
-    try:
-        result = run_main_py_subprocess(timeout=REPORT_SUBPROCESS_TIMEOUT)
-        out = (result.stdout or "").strip()
-        err = (result.stderr or "").strip()
-        if result.returncode != 0:
+    with _report_lock:
+        if _report_state.get("running"):
             return (
                 render_dashboard(
                     moz_data=[],
                     success=False,
-                    message="Report run failed.",
-                    output=out or err or f"Exit code {result.returncode}",
+                    message="A report is already running. Refresh the page in a few minutes.",
                 ),
                 200,
             )
-        return (
-            render_dashboard(
-                moz_data=[],
-                success=True,
-                message="Report finished successfully.",
-                output=out,
+        _report_state["running"] = True
+        _report_state["returncode"] = None
+        _report_state["output"] = ""
+        _report_state["error"] = None
+    threading.Thread(target=_web_report_worker, daemon=True).start()
+    return (
+        render_dashboard(
+            moz_data=[],
+            success=True,
+            message=(
+                "Report started. It runs in the background (often several minutes). "
+                "Heroku closes the browser connection after ~30 seconds, so the full log "
+                "appears below after you refresh when the run finishes—or use "
+                "heroku logs --tail on your machine."
             ),
-            200,
-        )
-    except subprocess.TimeoutExpired:
-        return (
-            render_dashboard(
-                moz_data=[],
-                success=False,
-                message="Report timed out (5 min).",
-                output="",
-            ),
-            200,
-        )
-    except Exception as e:
-        return (
-            render_dashboard(
-                moz_data=[],
-                success=False,
-                message="Error running report.",
-                output=str(e),
-            ),
-            200,
-        )
+            output="",
+        ),
+        200,
+    )
 
 
 LOGIN_HTML = """
@@ -360,6 +390,15 @@ DASHBOARD_HTML = """
         <button type="submit" id="runBtn">Run report now</button>
       </form>
       <p style="margin-top: 1rem;"><a href="{{ url_for('logout') }}">Log out</a></p>
+      {% if report_job is defined and report_job.running %}
+      <div class="message success" style="margin-top: 1rem;">Report is running in the background. Refresh this page in a few minutes to see the log below.</div>
+      {% elif report_job is defined and report_job.returncode is not none and not report_job.running %}
+      <div class="message {{ 'success' if report_job.returncode == 0 else 'error' }}" style="margin-top: 1rem;">
+        Last run: {{ 'finished successfully' if report_job.returncode == 0 else 'failed' }} (exit {{ report_job.returncode }}).
+      </div>
+      {% if report_job.error %}<pre style="margin-top: 0.75rem;">{{ report_job.error }}</pre>{% endif %}
+      {% if report_job.output %}<pre style="margin-top: 0.75rem;">{{ report_job.output }}</pre>{% endif %}
+      {% endif %}
       {% if message %}
       <div class="message {{ 'success' if success else 'error' }}">{{ message }}</div>
       {% if output %}<pre>{{ output }}</pre>{% endif %}

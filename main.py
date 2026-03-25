@@ -415,6 +415,9 @@ def main() -> int:
     env_pres = (os.environ.get("SLIDES_PRESENTATION_ID") or "").strip()
     if env_pres:
         slides_cfg["presentation_id"] = env_pres
+    env_style_ref = (os.environ.get("SLIDES_STYLE_REFERENCE_PRESENTATION_ID") or "").strip()
+    if env_style_ref:
+        slides_cfg["style_reference_presentation_id"] = env_style_ref
     if (os.environ.get("SLIDES_ENABLED") or "").strip().lower() in ("0", "false", "no"):
         slides_cfg["enabled"] = False
     config_with_slides = {**config, "slides": slides_cfg}

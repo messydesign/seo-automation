@@ -134,7 +134,7 @@ The endpoint accepts: `/seo-report`, `/seo_report`, and `/seoreport`. Create whi
 
 ## 4. Limits and ops
 
-- **Web dyno HTTP timeout:** Heroku closes idle requests at **30s**; the Slack handler returns immediately and runs the report in a **background thread**, so this is OK.
+- **Web dyno HTTP timeout:** Heroku’s router closes the **browser** request after **30 seconds** (`H12 Request timeout`). The **Run report** button runs `main.py` in a **background thread** and returns immediately so you are not blocked; **refresh the dashboard** after a few minutes to see the log output, or use **`heroku logs --tail`**. The Slack handler already used the same pattern.
 - **Long reports:** `REPORT_TIMEOUT_SEC` defaults to **900** seconds (15 min) for the `main.py` subprocess; override in Config Vars if needed.
 - **HTTPS:** Slack requires a public **HTTPS** URL; Heroku provides this by default.
 
