@@ -33,6 +33,39 @@ REPORT_PASSWORD = (os.environ.get("REPORT_PASSWORD") or "1234").strip()
 PROJECT_DIR = Path(__file__).resolve().parent
 
 
+def get_slides_presentation_id() -> str:
+    """Same source as main.py: env overrides config."""
+    pid = (os.environ.get("SLIDES_PRESENTATION_ID") or "").strip()
+    if pid:
+        return pid
+    try:
+        import yaml
+        with open(PROJECT_DIR / "config.yaml") as f:
+            cfg = yaml.safe_load(f) or {}
+        return ((cfg.get("slides") or {}).get("presentation_id") or "").strip()
+    except Exception:
+        return ""
+
+
+def _slides_template_context() -> dict:
+    pid = get_slides_presentation_id()
+    if not pid:
+        return {}
+    return {
+        "slides_presentation_id": pid,
+        "slides_embed_url": (
+            f"https://docs.google.com/presentation/d/{pid}/embed"
+            f"?start=false&loop=false&delayms=3000"
+        ),
+        "slides_edit_url": f"https://docs.google.com/presentation/d/{pid}/edit",
+    }
+
+
+def render_dashboard(moz_data: list | None = None, **kwargs):
+    ctx = {"moz_data": moz_data or [], **_slides_template_context(), **kwargs}
+    return render_template_string(DASHBOARD_HTML, **ctx)
+
+
 def login_required(f):
     def wrapped(*args, **kwargs):
         if not REPORT_PASSWORD:
@@ -192,7 +225,7 @@ def index():
         moz_data = [m for m in moz_data if m.get("site") in MOZ_SITES]
     except Exception:
         pass
-    return render_template_string(DASHBOARD_HTML, moz_data=moz_data)
+    return render_dashboard(moz_data=moz_data)
 
 
 @app.route("/run", methods=["POST"])
@@ -203,36 +236,44 @@ def run_report():
         out = (result.stdout or "").strip()
         err = (result.stderr or "").strip()
         if result.returncode != 0:
-            return render_template_string(
-                DASHBOARD_HTML,
-                success=False,
-                message="Report run failed.",
-                output=out or err or f"Exit code {result.returncode}",
+            return (
+                render_dashboard(
+                    moz_data=[],
+                    success=False,
+                    message="Report run failed.",
+                    output=out or err or f"Exit code {result.returncode}",
+                ),
+                200,
+            )
+        return (
+            render_dashboard(
                 moz_data=[],
-            ), 200
-        return render_template_string(
-            DASHBOARD_HTML,
-            success=True,
-            message="Report finished successfully.",
-            output=out,
-            moz_data=[],
+                success=True,
+                message="Report finished successfully.",
+                output=out,
+            ),
+            200,
         )
     except subprocess.TimeoutExpired:
-        return render_template_string(
-            DASHBOARD_HTML,
-            success=False,
-            message="Report timed out (5 min).",
-            output="",
-            moz_data=[],
-        ), 200
+        return (
+            render_dashboard(
+                moz_data=[],
+                success=False,
+                message="Report timed out (5 min).",
+                output="",
+            ),
+            200,
+        )
     except Exception as e:
-        return render_template_string(
-            DASHBOARD_HTML,
-            success=False,
-            message="Error running report.",
-            output=str(e),
-            moz_data=[],
-        ), 200
+        return (
+            render_dashboard(
+                moz_data=[],
+                success=False,
+                message="Error running report.",
+                output=str(e),
+            ),
+            200,
+        )
 
 
 LOGIN_HTML = """
@@ -279,7 +320,7 @@ DASHBOARD_HTML = """
   <style>
     * { box-sizing: border-box; }
     body { font-family: system-ui, sans-serif; margin: 0; min-height: 100vh; background: #1a1a2e; color: #eee; padding: 2rem; }
-    .wrap { max-width: 640px; margin: 0 auto; }
+    .wrap { max-width: 960px; margin: 0 auto; }
     h1 { margin: 0 0 0.5rem; font-size: 1.5rem; }
     h2 { margin: 0 0 0.75rem; font-size: 1.15rem; color: #ccc; }
     p.sub { color: #888; margin: 0 0 2rem; font-size: 0.95rem; }
@@ -306,6 +347,8 @@ DASHBOARD_HTML = """
     .steps li::before { content: counter(step); position: absolute; left: 0; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: #e94560; color: #fff; font-size: 0.8rem; font-weight: 600; display: flex; align-items: center; justify-content: center; }
     .steps li strong { color: #ccc; }
     .moz-note { margin-top: 1rem; padding: 0.75rem; background: rgba(15, 52, 96, 0.4); border-radius: 8px; font-size: 0.9rem; color: #aaa; }
+    .slides-frame { position: relative; width: 100%; height: 0; padding-bottom: 56.25%; overflow: hidden; border-radius: 8px; background: #0f3460; }
+    .slides-frame iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; }
   </style>
 </head>
 <body>
@@ -322,6 +365,22 @@ DASHBOARD_HTML = """
       {% if output %}<pre>{{ output }}</pre>{% endif %}
       {% endif %}
     </div>
+
+    {% if slides_embed_url is defined and slides_embed_url %}
+    <div class="card slides-card">
+      <h2>Monthly client deck</h2>
+      <p class="sub" style="margin-bottom: 1rem;">
+        Live Google Slides (same deck the report updates). 
+        <a href="{{ slides_edit_url }}" target="_blank" rel="noopener">Open in Google Slides</a>
+      </p>
+      <p class="moz-note" style="margin-bottom: 1rem;">
+        If the embed is empty, use <strong>Share → General access → Anyone with the link (Viewer)</strong> on the deck, or open the link above while signed into Google with access.
+      </p>
+      <div class="slides-frame">
+        <iframe src="{{ slides_embed_url }}" title="Client Google Slides deck" allowfullscreen="true"></iframe>
+      </div>
+    </div>
+    {% endif %}
 
     <div class="card">
       <h2>Moz data: DallasBuilders.com &amp; DallasBuilders.org</h2>

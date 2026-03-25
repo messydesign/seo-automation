@@ -21,21 +21,6 @@ slides:
 
 Set `enabled: false` to skip Slides updates without removing the id.
 
-### Heroku / cloud (env vars)
-
-You can set the deck ID without changing `config.yaml`:
-
-| Variable | Purpose |
-|----------|---------|
-| `SLIDES_PRESENTATION_ID` | Presentation ID from the Slides URL (overrides `slides.presentation_id` in config). |
-| `SLIDES_ENABLED` | Set to `false` to skip Slides for that deployment. |
-
-Example:
-
-```bash
-heroku config:set SLIDES_PRESENTATION_ID=1YourIdFromTheSlidesURL
-```
-
 ## Built-in placeholders
 
 | Placeholder | Source |
@@ -51,8 +36,64 @@ heroku config:set SLIDES_PRESENTATION_ID=1YourIdFromTheSlidesURL
 | `{{GA4_BOUNCE_COM}}`, `{{GA4_BOUNCE_ORG}}` | Bounce rate (0–1 style from GA) |
 | `{{GA4_AVG_SESSION_SEC_COM}}`, `{{GA4_AVG_SESSION_SEC_ORG}}` | Avg session (seconds) |
 | `{{GA4_CONVERSIONS_COM}}`, `{{GA4_CONVERSIONS_ORG}}` | Conversions |
+| `{{OPENING_SUMMARY}}` | Opening slide: one paragraph (auto, AI, or manual — see below) |
+| `{{RECOMMENDATION_1}}`, `{{RECOMMENDATION_2}}`, `{{RECOMMENDATION_3}}` | Closing slide: three bullets |
 
-`extra_placeholders` adds any other `{{TOKENS}}` you use in the deck.
+`extra_placeholders` adds any other `{{TOKENS}}` you use in the deck. Keys here **override** the same placeholders from the narrative step if both are set.
+
+## Opening summary & recommendations (programmatic)
+
+Each report run fills **`{{OPENING_SUMMARY}}`** and **`{{RECOMMENDATION_1}}` … `{{RECOMMENDATION_3}}`** before other extra placeholders.
+
+**Narrative mode** (`slides.narrative_mode` or env `SLIDES_NARRATIVE_MODE`):
+
+| Mode | Behavior |
+|------|----------|
+| `auto` (default) | Builds a paragraph + three recommendations from **Moz + GA4** numbers (no external API). |
+| `ai` | Calls **OpenAI** (`OPENAI_API_KEY` on Heroku or `.env`). Model defaults to `gpt-4o-mini`; override with `OPENAI_MODEL` or `slides.ai.model` in config. If the key is missing or the API errors, falls back to `auto`. |
+| `manual` | Uses `slides.opening_summary` and `slides.recommendations` (list of three strings) from **`config.yaml`**. Empty manual fields fall back to `auto`. |
+
+Example **`config.yaml`**:
+
+```yaml
+slides:
+  enabled: true
+  presentation_id: "YOUR_ID"
+  narrative_mode: ai   # auto | ai | manual
+  opening_summary: ""   # only for manual
+  recommendations: []   # only for manual: ["...", "...", "..."]
+  ai:
+    model: gpt-4o-mini
+```
+
+**Deck setup:** On your **opening** slide, put the literal token `{{OPENING_SUMMARY}}` inside one text box (it will be replaced with a full paragraph). On your **closing** slide, put `{{RECOMMENDATION_1}}`, `{{RECOMMENDATION_2}}`, and `{{RECOMMENDATION_3}}` in separate text boxes (or one box each).
+
+**Heroku:** `heroku config:set OPENAI_API_KEY=sk-...` and optionally `heroku config:set SLIDES_NARRATIVE_MODE=ai`.
+
+## Embedded deck on the web app
+
+If `slides.presentation_id` or **`SLIDES_PRESENTATION_ID`** is set, the password-protected dashboard (**Heroku app `/`**) shows an **iframe** of the same Google Slides deck. For anonymous viewers to see the embed, share the presentation with **Anyone with the link – Viewer** (or viewers must be signed into a Google account that has access).
+
+### Cloud env vars (Heroku, etc.)
+
+| Variable | Purpose |
+|----------|---------|
+| `SLIDES_PRESENTATION_ID` | Presentation ID (overrides `slides.presentation_id` in config). |
+| `SLIDES_ENABLED` | `false` to skip Slides updates. |
+| `SLIDES_NARRATIVE_MODE` | `auto`, `ai`, or `manual`. |
+| `OPENAI_API_KEY` | For `ai` narrative mode. |
+| `OPENAI_MODEL` | Optional (e.g. `gpt-4o-mini`). |
+
+```bash
+heroku config:set SLIDES_PRESENTATION_ID=1YourIdFromTheSlidesURL
+heroku config:set SLIDES_NARRATIVE_MODE=ai OPENAI_API_KEY=sk-...
+```
+</think>
+
+Fixing accidental duplication in `docs/SLIDES.md` by reading and correcting it.
+
+<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>
+Read
 
 ## Behavior
 

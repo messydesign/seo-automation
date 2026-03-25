@@ -78,8 +78,11 @@ Set these in the Heroku dashboard (**Settings → Config Vars**) or with `heroku
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | **Entire** service account JSON as **one line** (preferred on Heroku) |
 | `SLACK_SIGNING_SECRET` | After creating the Slack app: signing secret for `/slack/command` |
 | `SLACK_ALLOWED_USER_IDS` | Optional: comma-separated Slack user IDs allowed to run `/seo-report` |
-| `SLIDES_PRESENTATION_ID` | Optional: Google Slides ID from the deck URL (automates deck text). See **[docs/SLIDES.md](docs/SLIDES.md)** |
+| `SLIDES_PRESENTATION_ID` | Optional: Google Slides ID from the deck URL (automates deck + **embeds deck** on the dashboard). See **[docs/SLIDES.md](docs/SLIDES.md)** |
 | `SLIDES_ENABLED` | Optional: `false` to skip Slides updates |
+| `SLIDES_NARRATIVE_MODE` | Optional: `auto`, `ai`, or `manual` for opening paragraph + 3 recommendations in the deck |
+| `OPENAI_API_KEY` | Optional: required if `SLIDES_NARRATIVE_MODE=ai` |
+| `OPENAI_MODEL` | Optional: e.g. `gpt-4o-mini` |
 | `REPORT_TIMEOUT_SEC` | Optional: subprocess timeout in seconds (default `900`) |
 
 **Google JSON on Heroku:** paste the full JSON into `GOOGLE_SERVICE_ACCOUNT_JSON`. At startup, the app writes it to a temp file and sets `GOOGLE_APPLICATION_CREDENTIALS` (see `google_credentials_env.py`). Alternatively set `GOOGLE_APPLICATION_CREDENTIALS` to a path only if you use a custom buildpack that supplies a file.

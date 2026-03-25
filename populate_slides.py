@@ -168,6 +168,10 @@ def populate_slides_from_config(
     extra = slides_cfg.get("extra_placeholders") or {}
     if not isinstance(extra, dict):
         extra = {}
-    mapping = build_slide_placeholders(report_date, moz_data, ga4_data, extra=extra)
+    from slides_narrative import build_narrative_placeholders
+
+    narrative = build_narrative_placeholders(config, report_date, moz_data, ga4_data)
+    merged_extra = {**narrative, **extra}
+    mapping = build_slide_placeholders(report_date, moz_data, ga4_data, extra=merged_extra)
     replace_slide_placeholders(pres_id, mapping, credentials_path=credentials_path)
     return True

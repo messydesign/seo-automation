@@ -106,11 +106,16 @@ sheet:
       - name: "Existing Membership Application"
         path_contains: "existing-membership"
 
-# Google Slides: optional client deck with placeholders like {{REPORT_PERIOD}}, {{GA4_USERS_COM}}.
+# Google Slides: placeholders e.g. {{REPORT_PERIOD}}, {{OPENING_SUMMARY}}, {{RECOMMENDATION_1}}.
 # Enable Google Slides API; share deck with service account (Editor). See docs/SLIDES.md.
 # slides:
 #   enabled: true
 #   presentation_id: ""
+#   narrative_mode: auto   # auto | ai | manual — opening paragraph + 3 recommendations
+#   opening_summary: ""
+#   recommendations: []
+#   ai:
+#     model: gpt-4o-mini
 #   extra_placeholders:
 #     "{{CLIENT_NAME}}": "Dallas Builders Association"
 
